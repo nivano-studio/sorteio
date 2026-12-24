@@ -12,7 +12,7 @@
 
   function createDefaultState() {
     return {
-      version: 2,
+      version: 3,
       updatedAt: new Date().toISOString(),
       config: {
         titulo: window.RAFFLE_META.titulo,
@@ -98,6 +98,7 @@
 
     // Limpa ganhadores e dados de teste da versão anterior (v1)
     const isLegacyV1 = !raw.version || raw.version < 2;
+    const isBeforeV3 = !raw.version || raw.version < 3;
 
     const cfg = { ...fallback.config, ...(raw.config || {}) };
     const total = Math.max(1, Math.min(50, Number(cfg.totalRodadas) || 3));
@@ -112,17 +113,27 @@
     }
 
     let tickets = Array.isArray(raw.tickets) && raw.tickets.length > 0
-      ? raw.tickets
+      ? raw.tickets.slice()
       : fallback.tickets;
 
     if (isLegacyV1) {
       tickets = tickets.filter((t) => t.comprador !== "Teste Mobile");
     }
 
+    // Sincroniza novos bilhetes adicionados na v3 (Cartelas 15C e 16A do Joaquim)
+    if (isBeforeV3) {
+      const existingIds = new Set(tickets.map((t) => t.id));
+      for (const seedTicket of fallback.tickets) {
+        if (seedTicket.vendedor === "Joaquim" && !existingIds.has(seedTicket.id)) {
+          tickets.push(seedTicket);
+        }
+      }
+    }
+
     const winners = isLegacyV1 ? [] : (Array.isArray(raw.winners) ? raw.winners : []);
 
     return {
-      version: 2,
+      version: 3,
       updatedAt: raw.updatedAt || new Date().toISOString(),
       config: cfg,
       tickets,

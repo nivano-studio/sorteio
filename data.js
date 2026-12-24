@@ -20,7 +20,8 @@ window.RAFFLE_META = {
     "Grupo de Base Vila das Almas",
     "José Filho",
     "Victor Emanuel",
-    "Camila"
+    "Camila",
+    "Joaquim"
   ]
 };
 
@@ -325,7 +326,39 @@ const RAW_PDF_ROWS = [
   { v: "Camila", c: "6D", p: ["15"], n: "Tharles" },
   { v: "Camila", c: "6D", p: ["17"], n: "Erica" },
   { v: "Camila", c: "6D", p: ["18"], n: "Beatriz" },
-  { v: "Camila", c: "6D", p: ["24"], n: "Mãe da Duda" }
+  { v: "Camila", c: "6D", p: ["24"], n: "Mãe da Duda" },
+
+  // Adicional - Joaquim - Cartelas 15C e 16A
+  { v: "Joaquim", c: "15C", p: ["02"], n: "Max" },
+  { v: "Joaquim", c: "15C", p: ["03"], n: "Raylane" },
+  { v: "Joaquim", c: "15C", p: ["05"], n: "Junior" },
+  { v: "Joaquim", c: "15C", p: ["06"], n: "Rebeca" },
+  { v: "Joaquim", c: "15C", p: ["07"], n: "Enzo bict" },
+  { v: "Joaquim", c: "15C", p: ["08"], n: "Valéria" },
+  { v: "Joaquim", c: "15C", p: ["09"], n: "Felicidade" },
+  { v: "Joaquim", c: "15C", p: ["10"], n: "Anna Priscila" },
+  { v: "Joaquim", c: "15C", p: ["11", "25"], n: "Wanderson" },
+  { v: "Joaquim", c: "15C", p: ["12"], n: "Angela iema" },
+  { v: "Joaquim", c: "15C", p: ["13"], n: "Bruno" },
+  { v: "Joaquim", c: "15C", p: ["14"], n: "Rosy" },
+  { v: "Joaquim", c: "15C", p: ["15"], n: "Angelo" },
+  { v: "Joaquim", c: "15C", p: ["17"], n: "Kaio" },
+  { v: "Joaquim", c: "15C", p: ["18"], n: "Ana Karen" },
+  { v: "Joaquim", c: "15C", p: ["19"], n: "Maiza" },
+  { v: "Joaquim", c: "15C", p: ["20"], n: "Nikole" },
+  { v: "Joaquim", c: "15C", p: ["21"], n: "Mayane" },
+  { v: "Joaquim", c: "15C", p: ["22"], n: "Tia Erika" },
+  { v: "Joaquim", c: "15C", p: ["23"], n: "Ana Clara" },
+  { v: "Joaquim", c: "15C", p: ["24"], n: "Suellen" },
+  { v: "Joaquim", c: "15C", p: ["27"], n: "Débora" },
+  { v: "Joaquim", c: "15C", p: ["28"], n: "Angela feli" },
+  { v: "Joaquim", c: "15C", p: ["29"], n: "Rosa" },
+  { v: "Joaquim", c: "15C", p: ["30"], n: "Elenilson" },
+
+  { v: "Joaquim", c: "16A", p: ["09"], n: "Videnilson" },
+  { v: "Joaquim", c: "16A", p: ["14"], n: "Moisés" },
+  { v: "Joaquim", c: "16A", p: ["15"], n: "Anny" },
+  { v: "Joaquim", c: "16A", p: ["17"], n: "Rosa" }
 ];
 
 window.buildInitialTickets = function buildInitialTickets() {
