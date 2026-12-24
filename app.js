@@ -259,7 +259,8 @@
   }
 
   function renderSetup() {
-    $("input-raffle-title").value = state.config.titulo;
+    $("input-raffle-title").value = state.config.titulo || "";
+    $("input-raffle-subtitle").value = state.config.subtitulo || "";
     $("input-rounds-count").value = state.config.totalRodadas;
     $("setup-rounds-badge").textContent = `${state.config.totalRodadas} ${
       state.config.totalRodadas === 1 ? "rodada" : "rodadas"
@@ -305,7 +306,7 @@
     $("stat-sellers").textContent = sellers.length;
 
     const sellerSelect = $("filter-seller");
-    const prevSeller = sellerSelect.value;
+    const prevSeller = state.config.filterSeller ?? sellerSelect.value;
     sellerSelect.innerHTML = '<option value="">Todos os vendedores</option>';
     sellers.forEach((s) => {
       const opt = document.createElement("option");
@@ -316,7 +317,7 @@
     sellerSelect.value = sellers.includes(prevSeller) ? prevSeller : "";
 
     const cartelaSelect = $("filter-cartela");
-    const prevCartela = cartelaSelect.value;
+    const prevCartela = state.config.filterCartela ?? cartelaSelect.value;
     cartelaSelect.innerHTML = '<option value="">Todas cartelas</option>';
     cartelas.forEach((c) => {
       const opt = document.createElement("option");
@@ -655,7 +656,7 @@
   }
 
   // ---------- NAVEGAÇÃO ----------
-  function switchTab(tabName) {
+  function switchTab(tabName, options = {}) {
     if (isSpinning) return;
     activeTab = tabName;
 
@@ -670,7 +671,15 @@
     if (tabName === "participants") renderParticipants();
     if (tabName === "draw") renderDrawView();
     renderHeader();
-    window.scrollTo({ top: 0, behavior: "smooth" });
+
+    if (state && state.config && state.config.activeTab !== tabName) {
+      state.config.activeTab = tabName;
+      window.SorteioDB.save(state);
+    }
+
+    if (!options.skipScroll) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }
 
   // ---------- MODAIS ----------
@@ -740,7 +749,13 @@
       renderHeader();
     });
 
-    async function updateRoundsCount(newCount) {
+    $("input-raffle-subtitle").addEventListener("input", async (e) => {
+      state.config.subtitulo = e.target.value;
+      await window.SorteioDB.save(state);
+      renderHeader();
+    });
+
+    async function updateRoundsCount(newCount, preserveInputFocus = false) {
       const clamped = Math.max(1, Math.min(50, Number(newCount) || 1));
       state.config.totalRodadas = clamped;
       while (state.config.premios.length < clamped) {
@@ -748,6 +763,9 @@
       }
       await window.SorteioDB.save(state);
       renderSetup();
+      if (preserveInputFocus) {
+        $("input-rounds-count").focus();
+      }
     }
 
     $("btn-rounds-minus").addEventListener("click", () => {
@@ -755,6 +773,14 @@
     });
     $("btn-rounds-plus").addEventListener("click", () => {
       updateRoundsCount(state.config.totalRodadas + 1);
+    });
+    $("input-rounds-count").addEventListener("input", (e) => {
+      const raw = e.target.value.trim();
+      if (!raw) return;
+      const num = Number(raw);
+      if (num >= 1 && num <= 50) {
+        updateRoundsCount(num, true);
+      }
     });
     $("input-rounds-count").addEventListener("change", (e) => {
       updateRoundsCount(e.target.value);
@@ -775,13 +801,49 @@
       await window.SorteioDB.save(state);
     });
 
+    $("btn-save-config").addEventListener("click", async () => {
+      state.config.titulo = $("input-raffle-title").value.trim() || window.RAFFLE_META.titulo;
+      state.config.subtitulo = $("input-raffle-subtitle").value.trim() || window.RAFFLE_META.subtitulo;
+      state.config.totalRodadas = Math.max(1, Math.min(50, Number($("input-rounds-count").value) || 1));
+      state.config.ordemPremios = $("select-prize-order").value;
+      state.config.modoSorteio = $("select-draw-mode").value;
+      state.config.permitirRepeticao = Boolean($("toggle-repeat-winner").checked);
+
+      const prizeInputs = $("prizes-list").querySelectorAll("input");
+      prizeInputs.forEach((inp, idx) => {
+        state.config.premios[idx] = inp.value.trim() || `${idx + 1}º Prêmio`;
+      });
+
+      await window.SorteioDB.save(state);
+      renderSetup();
+      renderHeader();
+      const label = $("btn-save-config-label");
+      label.textContent = "Configurações Salvas no Banco";
+      setTimeout(() => {
+        label.textContent = "Salvar Todas as Configurações no Banco";
+      }, 2200);
+      showToast("Todas as configurações foram salvas no banco local!");
+    });
+
     $("btn-setup-add-person").addEventListener("click", () => openAddPersonModal());
     $("btn-go-participants").addEventListener("click", () => switchTab("participants"));
     $("btn-start-raffle").addEventListener("click", () => switchTab("draw"));
 
-    $("input-search").addEventListener("input", renderParticipants);
-    $("filter-seller").addEventListener("change", renderParticipants);
-    $("filter-cartela").addEventListener("change", renderParticipants);
+    $("input-search").addEventListener("input", async () => {
+      state.config.filterSearch = $("input-search").value;
+      renderParticipants();
+      await window.SorteioDB.save(state);
+    });
+    $("filter-seller").addEventListener("change", async () => {
+      state.config.filterSeller = $("filter-seller").value;
+      renderParticipants();
+      await window.SorteioDB.save(state);
+    });
+    $("filter-cartela").addEventListener("change", async () => {
+      state.config.filterCartela = $("filter-cartela").value;
+      renderParticipants();
+      await window.SorteioDB.save(state);
+    });
     $("btn-add-person").addEventListener("click", () => openAddPersonModal());
 
     $("participants-list").addEventListener("click", async (e) => {
@@ -971,11 +1033,20 @@
         if (!parsed.tickets || !parsed.config) {
           throw new Error("Arquivo inválido");
         }
-        state = parsed;
-        state.version = 2;
+        state = {
+          ...window.SorteioDB.createDefaultState(),
+          ...parsed,
+          config: {
+            ...window.SorteioDB.createDefaultState().config,
+            ...(parsed.config || {})
+          }
+        };
+        state.version = 3;
         currentRoundWinner = null;
         await window.SorteioDB.save(state);
         closeModal("modal-db");
+        $("input-search").value = state.config.filterSearch || "";
+        switchTab(state.config.activeTab || "setup", { skipScroll: true });
         renderSetup();
         renderParticipants();
         if (activeTab === "draw") renderDrawView();
@@ -1006,9 +1077,10 @@
       state = await window.SorteioDB.resetAllToOriginal();
       currentRoundWinner = null;
       closeModal("modal-db");
+      $("input-search").value = "";
+      switchTab("setup", { skipScroll: true });
       renderSetup();
       renderParticipants();
-      if (activeTab === "draw") renderDrawView();
       renderHeader();
       showToast("Lista original restaurada!");
     });
@@ -1018,16 +1090,17 @@
       openModal("modal-warnings");
     });
 
-    $("warnings-list").addEventListener("click", (e) => {
+    $("warnings-list").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-filter-cartela]");
       if (!btn) return;
       const cartelaQuery = btn.dataset.filterCartela.split("/")[0].trim();
       closeModal("modal-warnings");
-      switchTab("participants");
+      state.config.filterSearch = "";
+      state.config.filterSeller = "";
+      state.config.filterCartela = cartelaQuery;
       $("input-search").value = "";
-      $("filter-seller").value = "";
-      $("filter-cartela").value = cartelaQuery;
-      renderParticipants();
+      await window.SorteioDB.save(state);
+      switchTab("participants");
     });
 
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
@@ -1045,8 +1118,10 @@
   async function bootstrap() {
     state = await window.SorteioDB.init();
     bindEvents();
+    $("input-search").value = state.config.filterSearch || "";
     renderSetup();
     renderParticipants();
+    switchTab(state.config.activeTab || "setup", { skipScroll: true });
     renderHeader();
   }
 

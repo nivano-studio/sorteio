@@ -1,13 +1,12 @@
 /**
  * Banco de dados local no navegador (IndexedDB + fallback localStorage).
- * Dispensa qualquer servidor ou banco externo na Vercel.
+ * Persiste todas as configurações, filtros/aba ativa, participantes e vencedores.
  */
 
 (function () {
   const DB_NAME = "SorteioPJ_DB";
   const DB_VERSION = 2;
   const STORE_NAME = "app_state";
-  const STATE_KEY = "main";
   const LS_BACKUP_KEY = "sorteio_pj_state_v2";
 
   function createDefaultState() {
@@ -27,7 +26,11 @@
         permitirRepeticao: false,
         ordemPremios: "crescente", // 'crescente' | 'regressiva'
         somAtivo: true,
-        extraSteps: []
+        extraSteps: [],
+        activeTab: "setup",
+        filterSearch: "",
+        filterSeller: "",
+        filterCartela: ""
       },
       tickets: window.buildInitialTickets(),
       winners: [] // [{ rodada, premio, isExtra, ticketId, comprador, vendedor, cartela, ponto, drawnAt }]
@@ -51,15 +54,38 @@
     });
   }
 
-  async function readFromIDB() {
-    const db = await openIDB();
+  function idbGet(store, key) {
     return new Promise((resolve, reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(STATE_KEY);
+      const req = store.get(key);
       req.onsuccess = () => resolve(req.result || null);
       req.onerror = () => reject(req.error);
     });
+  }
+
+  async function readFromIDB() {
+    const db = await openIDB();
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+
+    const [meta, config, tickets, winners, legacyMain] = await Promise.all([
+      idbGet(store, "meta"),
+      idbGet(store, "config"),
+      idbGet(store, "tickets"),
+      idbGet(store, "winners"),
+      idbGet(store, "main")
+    ]);
+
+    if (config && Array.isArray(tickets)) {
+      return {
+        version: meta?.version || 3,
+        updatedAt: meta?.updatedAt || legacyMain?.updatedAt || new Date(0).toISOString(),
+        config,
+        tickets,
+        winners: Array.isArray(winners) ? winners : []
+      };
+    }
+
+    return legacyMain || null;
   }
 
   async function writeToIDB(state) {
@@ -67,9 +93,13 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
-      const req = store.put(state, STATE_KEY);
-      req.onsuccess = () => resolve(true);
-      req.onerror = () => reject(req.error);
+      store.put({ version: state.version, updatedAt: state.updatedAt }, "meta");
+      store.put(state.config, "config");
+      store.put(state.tickets, "tickets");
+      store.put(state.winners, "winners");
+      store.put(state, "main");
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => reject(tx.error || new Error("Erro ao gravar no IndexedDB"));
     });
   }
 
@@ -92,22 +122,34 @@
     }
   }
 
+  function pickNewestState(idbState, lsState) {
+    if (!idbState) return lsState;
+    if (!lsState) return idbState;
+    const tIdb = Date.parse(idbState.updatedAt || 0) || 0;
+    const tLs = Date.parse(lsState.updatedAt || 0) || 0;
+    return tLs > tIdb ? lsState : idbState;
+  }
+
   function normalizeState(raw) {
     const fallback = createDefaultState();
     if (!raw || typeof raw !== "object") return fallback;
 
-    // Limpa ganhadores e dados de teste da versão anterior (v1)
     const isLegacyV1 = !raw.version || raw.version < 2;
     const isBeforeV3 = !raw.version || raw.version < 3;
 
     const cfg = { ...fallback.config, ...(raw.config || {}) };
     const total = Math.max(1, Math.min(50, Number(cfg.totalRodadas) || 3));
     cfg.totalRodadas = total;
+
     const premios = Array.isArray(cfg.premios) ? cfg.premios.slice() : [];
     while (premios.length < total) {
       premios.push(`${premios.length + 1}º Prêmio`);
     }
     cfg.premios = premios;
+
+    if (!["setup", "participants", "draw"].includes(cfg.activeTab)) {
+      cfg.activeTab = "setup";
+    }
     if (isLegacyV1) {
       cfg.extraSteps = [];
     }
@@ -120,7 +162,6 @@
       tickets = tickets.filter((t) => t.comprador !== "Teste Mobile");
     }
 
-    // Sincroniza novos bilhetes adicionados na v3 (Cartelas 15C e 16A do Joaquim)
     if (isBeforeV3) {
       const existingIds = new Set(tickets.map((t) => t.id));
       for (const seedTicket of fallback.tickets) {
@@ -145,25 +186,23 @@
 
   window.SorteioDB = {
     async init() {
-      let saved = null;
+      let idbState = null;
       try {
-        saved = await readFromIDB();
+        idbState = await readFromIDB();
         storageEngineLabel = "IndexedDB";
       } catch {
-        saved = readFromLS();
         storageEngineLabel = "localStorage";
       }
 
-      if (!saved) {
-        saved = readFromLS();
-      }
-
-      const normalized = normalizeState(saved);
+      const lsState = readFromLS();
+      const newest = pickNewestState(idbState, lsState);
+      const normalized = normalizeState(newest);
       await this.save(normalized);
       return normalized;
     },
 
     async save(state) {
+      state.version = 3;
       state.updatedAt = new Date().toISOString();
       writeToLS(state);
       try {
