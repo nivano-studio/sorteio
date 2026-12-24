@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b080a" />
+  <title>Sorteio Rifa • Pastoral da Juventude</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Fundo atmosférico para realçar o efeito Liquid Glass -->
+  <div class="ambient-bg" aria-hidden="true">
+    <div class="orb orb-red-1"></div>
+    <div class="orb orb-red-2"></div>
+    <div class="orb orb-white"></div>
+    <div class="grid-sheen"></div>
+  </div>
+
+  <canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="app-shell">
+    <!-- Cabeçalho Liquid Glass -->
+    <header class="top-header">
+      <div class="glass-bar top-bar">
+        <div class="brand-area">
+          <div class="brand-badge" aria-hidden="true">
+            <!-- Único ícone de troféu no topo -->
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+              <path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <h1 id="header-title">Rifa Pastoral da Juventude</h1>
+            <p id="header-subtitle">Confraternização em Tutóia</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button id="btn-sound" class="glass-icon-btn" type="button" title="Ativar ou silenciar som" aria-label="Alternar som">
+            <span id="sound-icon" class="svg-slot"></span>
+          </button>
+          <button id="btn-db-modal" class="glass-icon-btn" type="button" title="Backup e Banco Local" aria-label="Banco de dados local">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <ellipse cx="12" cy="5" rx="8" ry="3"/>
+              <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/>
+              <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="glass-ribbon sub-ribbon">
+        <span id="ribbon-status">CONFIGURAÇÃO DO SORTEIO</span>
+        <span class="pill-pin" id="ribbon-tickets-count">0 bilhetes</span>
+      </div>
+    </header>
+
+    <!-- Conteúdo principal -->
+    <main class="main-content">
+      <!-- ABA 1: CONFIGURAR -->
+      <section id="view-setup" class="tab-view active" aria-labelledby="tab-setup">
+        <div class="glass-card">
+          <div class="card-header">
+            <h2>1. Rodadas e Premiações</h2>
+            <span class="chip chip-red" id="setup-rounds-badge">3 rodadas</span>
+          </div>
+
+          <div class="field-group">
+            <label for="input-raffle-title">Título do Sorteio</label>
+            <input id="input-raffle-title" type="text" maxlength="60" placeholder="Ex.: Rifa Pastoral da Juventude" />
+          </div>
+
+          <div class="field-row">
+            <div class="field-group grow">
+              <label>Quantidade de Rodadas</label>
+              <div class="stepper">
+                <button type="button" id="btn-rounds-minus" class="stepper-btn" aria-label="Diminuir rodadas">−</button>
+                <input id="input-rounds-count" type="number" min="1" max="50" value="3" />
+                <button type="button" id="btn-rounds-plus" class="stepper-btn" aria-label="Aumentar rodadas">+</button>
+              </div>
+            </div>
+
+            <div class="field-group">
+              <label for="select-prize-order">Ordem do Sorteio</label>
+              <select id="select-prize-order">
+                <option value="crescente">1ª → Última</option>
+                <option value="regressiva">Última → 1º Lugar</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="prizes-header">
+            <span class="label-title">Prêmios de cada rodada</span>
+            <small class="hint">Defina os prêmios no início</small>
+          </div>
+          <div id="prizes-list" class="prizes-list"></div>
+        </div>
+
+        <div class="glass-card">
+          <div class="card-header">
+            <h2>2. Regras da Urna</h2>
+          </div>
+
+          <div class="field-group">
+            <label for="select-draw-mode">Peso dos bilhetes</label>
+            <select id="select-draw-mode">
+              <option value="ponto">Por ponto comprado (cada ponto = 1 chance)</option>
+              <option value="pessoa">Por pessoa (1 chance por comprador)</option>
+            </select>
+          </div>
+
+          <label class="switch-row">
+            <div>
+              <strong>Permitir ganhar mais de uma vez</strong>
+              <small>Se desativado, quem vencer sai das rodadas seguintes</small>
+            </div>
+            <input type="checkbox" id="toggle-repeat-winner" />
+          </label>
+        </div>
+
+        <div class="glass-card quick-people-card">
+          <div class="card-header">
+            <h2>3. Pessoas e Pontos</h2>
+            <button type="button" id="btn-open-warnings" class="chip chip-glass">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>
+              </svg>
+              <span><span id="warnings-count">5</span> notas do PDF</span>
+            </button>
+          </div>
+          <p class="muted-text">
+            A lista completa do PDF já foi carregada no banco local. Você pode adicionar novas pessoas ou conferir os bilhetes a qualquer momento.
+          </p>
+          <div class="btn-row">
+            <button type="button" id="btn-setup-add-person" class="btn btn-glass">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>
+              </svg>
+              <span>Adicionar Pessoa</span>
+            </button>
+            <button type="button" id="btn-go-participants" class="btn btn-outline-glass">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+              </svg>
+              <span>Ver Lista</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cta-footer">
+          <button type="button" id="btn-start-raffle" class="btn btn-primary btn-xl">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            <span>Ir para o Sorteio</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ABA 2: PARTICIPANTES -->
+      <section id="view-participants" class="tab-view" aria-labelledby="tab-participants">
+        <div class="stats-grid">
+          <div class="glass-stat">
+            <strong id="stat-tickets">0</strong>
+            <span>Pontos/Bilhetes</span>
+          </div>
+          <div class="glass-stat">
+            <strong id="stat-people">0</strong>
+            <span>Pessoas Únicas</span>
+          </div>
+          <div class="glass-stat">
+            <strong id="stat-sellers">0</strong>
+            <span>Vendedores</span>
+          </div>
+        </div>
+
+        <div class="glass-card toolbar-card">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <svg class="search-icon" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              <input id="input-search" type="search" placeholder="Buscar comprador, cartela ou ponto..." />
+            </div>
+            <button type="button" id="btn-add-person" class="btn btn-primary btn-compact">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Novo</span>
+            </button>
+          </div>
+
+          <div class="filter-row">
+            <select id="filter-seller">
+              <option value="">Todos os vendedores</option>
+            </select>
+            <select id="filter-cartela">
+              <option value="">Todas cartelas</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="participants-list" class="participants-list"></div>
+      </section>
+
+      <!-- ABA 3: SORTEAR (PALCO LIQUID GLASS + TROFÉUS + ANIMAÇÃO + RANKING) -->
+      <section id="view-draw" class="tab-view" aria-labelledby="tab-draw">
+        <!-- Indicador da rodada atual -->
+        <div id="draw-round-header" class="glass-card round-banner">
+          <div class="round-meta">
+            <span class="round-badge" id="current-round-badge">RODADA 1 DE 3</span>
+            <button type="button" id="btn-draw-add-person" class="chip-btn">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+              </svg>
+              <span>Add Pessoa</span>
+            </button>
+          </div>
+          <div class="prize-showcase">
+            <span class="prize-label">Prêmio da rodada</span>
+            <h2 id="current-prize-title">1º Prêmio</h2>
+          </div>
+        </div>
+
+        <!-- PALCO COM TROFÉUS NO FUNDO -->
+        <div id="stage-box" class="stage-box state-idle">
+          <div class="stage-backdrop" aria-hidden="true">
+            <div class="sunburst"></div>
+
+            <!-- Troféu esquerdo inclinado -->
+            <svg class="bg-trophy trophy-left" viewBox="0 0 120 120" fill="none">
+              <path d="M32 22h56v24c0 17-12 31-28 31S32 63 32 46V22z" fill="url(#goldGrad1)" />
+              <path d="M32 28H16c0 18 7 28 19 30" stroke="url(#goldGrad1)" stroke-width="8" stroke-linecap="round"/>
+              <path d="M88 28h16c0 18-7 28-19 30" stroke="url(#goldGrad1)" stroke-width="8" stroke-linecap="round"/>
+              <rect x="52" y="74" width="16" height="18" rx="3" fill="url(#goldGrad2)"/>
+              <path d="M36 92h48l4 14H32l4-14z" fill="url(#goldGrad1)"/>
+              <defs>
+                <linearGradient id="goldGrad1" x1="20" y1="20" x2="100" y2="105" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FFE68C"/>
+                  <stop offset="0.55" stop-color="#F2B729"/>
+                  <stop offset="1" stop-color="#C88200"/>
+                </linearGradient>
+                <linearGradient id="goldGrad2" x1="52" y1="74" x2="68" y2="92" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#F2B729"/>
+                  <stop offset="1" stop-color="#A86900"/>
+                </linearGradient>
+              </defs>
+            </svg>
+
+            <!-- Troféu direito inclinado -->
+            <svg class="bg-trophy trophy-right" viewBox="0 0 120 120" fill="none">
+              <path d="M32 22h56v24c0 17-12 31-28 31S32 63 32 46V22z" fill="url(#goldGrad1R)" />
+              <path d="M32 28H16c0 18 7 28 19 30" stroke="url(#goldGrad1R)" stroke-width="8" stroke-linecap="round"/>
+              <path d="M88 28h16c0 18-7 28-19 30" stroke="url(#goldGrad1R)" stroke-width="8" stroke-linecap="round"/>
+              <rect x="52" y="74" width="16" height="18" rx="3" fill="#C88200"/>
+              <path d="M36 92h48l4 14H32l4-14z" fill="url(#goldGrad1R)"/>
+              <defs>
+                <linearGradient id="goldGrad1R" x1="20" y1="20" x2="100" y2="105" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FFE68C"/>
+                  <stop offset="0.55" stop-color="#F2B729"/>
+                  <stop offset="1" stop-color="#C88200"/>
+                </linearGradient>
+              </defs>
+            </svg>
+
+            <!-- Troféu central ao topo -->
+            <svg class="bg-trophy trophy-top" viewBox="0 0 120 120" fill="none">
+              <path d="M32 22h56v24c0 17-12 31-28 31S32 63 32 46V22z" fill="#FFD451" />
+              <path d="M32 28H16c0 18 7 28 19 30" stroke="#FFD451" stroke-width="8" stroke-linecap="round"/>
+              <path d="M88 28h16c0 18-7 28-19 30" stroke="#FFD451" stroke-width="8" stroke-linecap="round"/>
+              <rect x="52" y="74" width="16" height="18" rx="3" fill="#D48B00"/>
+              <path d="M36 92h48l4 14H32l4-14z" fill="#FFD451"/>
+            </svg>
+
+            <span class="sparkle s1">✦</span>
+            <span class="sparkle s2">✦</span>
+            <span class="sparkle s3">✦</span>
+            <span class="sparkle s4">✦</span>
+          </div>
+
+          <!-- Estado 1: Pronto para sortear -->
+          <div id="stage-idle" class="stage-panel">
+            <div class="urn-glass-orb" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"/>
+                <path d="M13 5v2"/><path d="M13 17v2"/><path d="M13 11v2"/>
+              </svg>
+            </div>
+            <h3>Urna pronta para o sorteio</h3>
+            <p id="eligible-summary">0 bilhetes concorrendo nesta rodada</p>
+            <button type="button" id="btn-spin-draw" class="btn btn-primary btn-xl pulse-btn">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z"/>
+              </svg>
+              <span>Sortear Agora</span>
+            </button>
+          </div>
+
+          <!-- Estado 2: Roleta / Suspense -->
+          <div id="stage-spinning" class="stage-panel hidden">
+            <p class="suspense-label" id="suspense-status">Misturando os bilhetes...</p>
+            <div class="roulette-card">
+              <div class="roulette-name" id="roulette-name">...</div>
+              <div class="roulette-meta" id="roulette-meta">Cartela -- • Ponto --</div>
+            </div>
+            <div class="loading-dots" aria-hidden="true">
+              <span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <!-- Estado 3: Vencedor revelado (cartão branco sobre os troféus) -->
+          <div id="stage-winner" class="stage-panel hidden">
+            <p class="winner-intro">O vencedor é...</p>
+
+            <div class="winner-card-tilted">
+              <div class="winner-prize-pill" id="winner-prize-pill">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor">
+                  <path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2z"/>
+                </svg>
+                <span id="winner-prize-text">1º Prêmio</span>
+              </div>
+              <div class="winner-name" id="winner-name">NOME DO GANHADOR</div>
+              <div class="winner-ticket-info" id="winner-ticket-info">
+                Cartela 1A • Ponto 01
+              </div>
+              <div class="winner-seller-info" id="winner-seller-info">
+                Vendedor: Francilene
+              </div>
+            </div>
+
+            <div class="winner-actions">
+              <button type="button" id="btn-next-round" class="btn btn-primary btn-lg"></button>
+              <button type="button" id="btn-redraw-round" class="btn btn-ghost">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+                </svg>
+                <span>Refazer esta rodada</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Mini histórico das rodadas já sorteadas -->
+        <div id="recent-winners-box" class="glass-card hidden">
+          <div class="card-header">
+            <h3>Vencedores até agora</h3>
+            <button type="button" id="btn-jump-ranking" class="chip chip-red">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor">
+                <path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2z"/>
+              </svg>
+              <span>Ver Ranking</span>
+            </button>
+          </div>
+          <div id="recent-winners-list" class="recent-list"></div>
+        </div>
+
+        <!-- RANKING FINAL -->
+        <div id="ranking-screen" class="ranking-screen hidden">
+          <div class="glass-card ranking-hero">
+            <div class="ranking-trophies-bg" aria-hidden="true">
+              <svg viewBox="0 0 120 120" width="76" height="76" fill="currentColor">
+                <path d="M32 22h56v24c0 17-12 31-28 31S32 63 32 46V22z"/><path d="M32 28H16c0 18 7 28 19 30" stroke="currentColor" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M88 28h16c0 18-7 28-19 30" stroke="currentColor" stroke-width="8" fill="none" stroke-linecap="round"/><rect x="52" y="74" width="16" height="18"/><path d="M36 92h48l4 14H32l4-14z"/>
+              </svg>
+              <svg viewBox="0 0 120 120" width="92" height="92" fill="currentColor">
+                <path d="M32 22h56v24c0 17-12 31-28 31S32 63 32 46V22z"/><path d="M32 28H16c0 18 7 28 19 30" stroke="currentColor" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M88 28h16c0 18-7 28-19 30" stroke="currentColor" stroke-width="8" fill="none" stroke-linecap="round"/><rect x="52" y="74" width="16" height="18"/><path d="M36 92h48l4 14H32l4-14z"/>
+              </svg>
+              <svg viewBox="0 0 120 120" width="76" height="76" fill="currentColor">
+                <path d="M32 22h56v24c0 17-12 31-28 31S32 63 32 46V22z"/><path d="M32 28H16c0 18 7 28 19 30" stroke="currentColor" stroke-width="8" fill="none" stroke-linecap="round"/><path d="M88 28h16c0 18-7 28-19 30" stroke="currentColor" stroke-width="8" fill="none" stroke-linecap="round"/><rect x="52" y="74" width="16" height="18"/><path d="M36 92h48l4 14H32l4-14z"/>
+              </svg>
+            </div>
+            <span class="chip chip-white">SORTEIO CONCLUÍDO</span>
+            <h2>Ranking Final dos Vencedores</h2>
+            <p id="ranking-subtitle">Confira o pódio e todos os premiados</p>
+          </div>
+
+          <!-- Pódio Top 3 com medalhas -->
+          <div id="podium-grid" class="podium-grid"></div>
+
+          <!-- Lista completa das rodadas -->
+          <div class="glass-card">
+            <div class="card-header">
+              <h3>Ordem Completa das Rodadas</h3>
+              <span class="chip chip-red" id="ranking-total-badge">0 prêmios</span>
+            </div>
+            <div id="ranking-full-list" class="ranking-list"></div>
+          </div>
+
+          <!-- Placar por pessoa -->
+          <div id="ranking-by-person-card" class="glass-card hidden">
+            <div class="card-header">
+              <h3>Placar por Participante</h3>
+            </div>
+            <div id="ranking-person-list" class="ranking-list"></div>
+          </div>
+
+          <!-- Ações finais -->
+          <div class="final-actions">
+            <button type="button" id="btn-copy-whatsapp" class="btn btn-primary btn-lg">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+              </svg>
+              <span>Copiar Resultado (WhatsApp)</span>
+            </button>
+            <div class="btn-row">
+              <button type="button" id="btn-extra-round" class="btn btn-glass">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                <span>Rodada Extra</span>
+              </button>
+              <button type="button" id="btn-restart-raffle" class="btn btn-outline-red">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+                </svg>
+                <span>Novo Sorteio</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- DOCK LIQUID GLASS FLUTUANTE (igual à imagem de referência) -->
+    <div class="bottom-dock-wrap">
+      <nav class="glass-dock" aria-label="Navegação principal">
+        <button type="button" id="tab-setup" class="nav-item active" data-tab="setup">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+              <path d="M10.7 2.3a2 2 0 0 1 2.6 0l6.7 5.7A2 2 0 0 1 20.7 9.5V19a2 2 0 0 1-2 2h-4a1 1 0 0 1-1-1v-4.5a1.5 1.5 0 0 0-3 0V20a1 1 0 0 1-1 1H5.3a2 2 0 0 1-2-2V9.5a2 2 0 0 1 .7-1.5l6.7-5.7z"/>
+            </svg>
+          </span>
+          <span>Configurar</span>
+        </button>
+
+        <button type="button" id="tab-participants" class="nav-item" data-tab="participants">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+              <polyline points="2 12 12 17 22 12"/>
+              <polyline points="2 17 12 22 22 17"/>
+            </svg>
+          </span>
+          <span>Lista</span>
+        </button>
+
+        <button type="button" id="tab-draw" class="nav-item" data-tab="draw">
+          <span class="nav-icon" aria-hidden="true">
+            <!-- Ícone de troféu permitido -->
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="currentColor">
+              <path d="M19 5h-2V3H7v2H5c-1.1 0-2 .9-2 2v1c0 2.55 1.92 4.63 4.39 4.94.63 1.5 1.98 2.63 3.61 2.96V19H7v2h10v-2h-4v-3.1c1.63-.33 2.98-1.46 3.61-2.96C19.08 12.63 21 10.55 21 8V7c0-1.1-.9-2-2-2zM5 8V7h2v3.82C5.84 10.4 5 9.3 5 8zm14 0c0 1.3-.84 2.4-2 2.82V7h2v1z"/>
+            </svg>
+          </span>
+          <span>Sortear</span>
+        </button>
+      </nav>
+
+      <!-- Orbe circular separado à direita (como o ícone de busca da referência) -->
+      <button type="button" id="btn-dock-quick-add" class="glass-orb-btn" title="Adicionar Pessoa Rápido" aria-label="Adicionar Pessoa">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- MODAL: ADICIONAR / EDITAR PESSOA -->
+  <div id="modal-person" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-person-title">
+    <div class="glass-modal modal-card">
+      <div class="modal-header">
+        <h3 id="modal-person-title">Adicionar Nova Pessoa / Ponto</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-person" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <form id="form-person" class="modal-body">
+        <input type="hidden" id="person-edit-id" value="" />
+
+        <div class="field-group">
+          <label for="person-name">Nome do Comprador *</label>
+          <input id="person-name" type="text" required placeholder="Ex.: Maria José da Silva" />
+        </div>
+
+        <div class="field-row">
+          <div class="field-group grow">
+            <label for="person-cartela">Cartela</label>
+            <input id="person-cartela" type="text" placeholder="Ex.: Extra ou 1A" value="Extra" />
+          </div>
+          <div class="field-group grow">
+            <label for="person-points">Pontos * (separe por vírgula)</label>
+            <input id="person-points" type="text" required placeholder="Ex.: 01, 02, 15" />
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="person-seller">Vendedor</label>
+          <input id="person-seller" type="text" list="sellers-datalist" placeholder="Ex.: Francilene" />
+          <datalist id="sellers-datalist"></datalist>
+        </div>
+
+        <p class="hint" id="person-points-hint">
+          Dica: se digitar "01, 02, 03", serão adicionados 3 bilhetes separados na urna para essa pessoa.
+        </p>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-ghost" data-close-modal="modal-person">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Salvar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: BANCO LOCAL E BACKUP -->
+  <div id="modal-db" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-db-title">
+    <div class="glass-modal modal-card">
+      <div class="modal-header">
+        <h3 id="modal-db-title">Banco de Dados Local</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-db" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text">
+          Todos os participantes, prêmios, rodadas e vencedores ficam salvos localmente no seu navegador (<strong id="db-engine-name">IndexedDB</strong>), funcionando na Vercel sem banco externo.
+        </p>
+
+        <div class="db-actions-stack">
+          <button type="button" id="btn-export-json" class="btn btn-glass">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+            </svg>
+            <span>Exportar Backup (.json)</span>
+          </button>
+
+          <label class="btn btn-outline-glass file-btn">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
+            </svg>
+            <span>Importar Backup (.json)</span>
+            <input type="file" id="input-import-json" accept="application/json,.json" hidden />
+          </label>
+
+          <hr class="divider" />
+
+          <button type="button" id="btn-reset-winners" class="btn btn-outline-glass">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+            </svg>
+            <span>Limpar apenas Vencedores</span>
+          </button>
+
+          <button type="button" id="btn-reset-all" class="btn btn-outline-red">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/>
+            </svg>
+            <span>Restaurar Lista Original do PDF</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ALERTAS / NOTAS DA ANÁLISE DO PDF -->
+  <div id="modal-warnings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-warnings-title">
+    <div class="glass-modal modal-card">
+      <div class="modal-header">
+        <h3 id="modal-warnings-title">Observações da Lista (PDF)</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-warnings" aria-label="Fechar">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="muted-text">
+          Pontos de atenção identificados automaticamente nas 12 páginas do PDF:
+        </p>
+        <div id="warnings-list" class="warnings-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast de feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="data.js"></script>
+  <script src="db.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
